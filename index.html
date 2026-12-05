@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>マイクラサーバー操作パネル</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px 16px; line-height: 1.6; }
+  h1 { font-size: 1.3rem; }
+  input[type=password], input[type=text] { box-sizing: border-box; width: 100%; padding: 10px; font-size: 16px; }
+  .row { display: flex; gap: 8px; margin: 16px 0; }
+  button { flex: 1; padding: 12px; font-size: 1rem; border: 0; border-radius: 8px; cursor: pointer; color: #fff; background: #555; }
+  #start { background: #2e7d32; }
+  #stop { background: #c62828; }
+  button:disabled { opacity: .5; cursor: wait; }
+  form { margin: 16px 0; }
+  fieldset { border: 1px solid #8886; border-radius: 8px; padding: 12px; }
+  fieldset input[type=text] { margin-bottom: 8px; }
+  fieldset .row { margin: 0; }
+  .danger { background: #c62828; }
+  #message { position: sticky; bottom: 0; background: Canvas; padding: 8px 0; border-top: 1px solid #8886; }
+  pre { padding: 12px; border: 1px solid #8886; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  small { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>マイクラサーバー操作パネル</h1>
+
+<label for="key">APIキー</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false">
+<label><input id="remember" type="checkbox"> このブラウザにキーを保存する</label>
+
+<div class="row">
+  <button id="status">状態を取得</button>
+  <button id="start">起動</button>
+  <button id="stop">停止</button>
+</div>
+
+<form id="send">
+  <fieldset><legend>チャットに送る</legend>
+    <input type="text" name="message" aria-label="メッセージ" placeholder="こんにちは" required>
+    <div class="row"><button>送信</button></div>
+  </fieldset>
+</form>
+
+<form id="command">
+  <fieldset><legend>コマンド</legend>
+    <input type="text" name="command" aria-label="コマンド" placeholder="time set day" autocapitalize="off" spellcheck="false" required>
+    <div class="row"><button>実行</button></div>
+  </fieldset>
+</form>
+
+<form id="player">
+  <fieldset><legend>キック / BAN</legend>
+    <input type="text" name="player" aria-label="プレイヤー名" placeholder="プレイヤー名(例: Steve)" autocapitalize="off" spellcheck="false" required>
+    <input type="text" name="reason" aria-label="理由" placeholder="理由(例: 荒らし)">
+    <button hidden></button>
+    <div class="row"><button value="kick">キック</button><button value="ban" class="danger">BAN</button></div>
+    <small>BANはJava版とEndstoneのみ対応です。</small>
+  </fieldset>
+</form>
+
+<p id="message" role="status">APIキーを入力してください。</p>
+<pre id="result" hidden></pre>
+<small id="time"></small>
+
+<script>
+const BASE = "https://eq.easycore.jp/api/v1";
+const STORAGE = "mc-api-key";
+const $ = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll("button")];
+const labels = { status: "状態の取得", start: "起動", stop: "停止", send: "チャット送信", command: "コマンド実行", kick: "キック", ban: "BAN" };
+
+function load() { try { return localStorage.getItem(STORAGE) || ""; } catch { return ""; } }
+function save() {
+  try {
+    if ($("remember").checked) localStorage.setItem(STORAGE, $("key").value.trim());
+    else localStorage.removeItem(STORAGE);
+  } catch {}
+}
+
+$("key").value = load();
+$("remember").checked = !!$("key").value;
+$("key").addEventListener("input", save);
+$("remember").addEventListener("change", save);
+
+async function request(action, data) {
+  const key = $("key").value.trim();
+  if (!key) { $("message").textContent = "APIキーを入力してください。"; return false; }
+  if (!/^[\x21-\x7e]+$/.test(key)) { $("message").textContent = "APIキーに使えない文字(全角や空白)が含まれています。"; return false; }
+
+  const res = await fetch(`${BASE}/${action}`, {
+    method: action === "status" ? "GET" : "POST",
+    headers: { Authorization: `Bearer ${key}`, ...(data && { "Content-Type": "application/json" }) },
+    body: data && JSON.stringify(data),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  });
+  const text = await res.text();
+  let body = text, json;
+  try { json = JSON.parse(text); body = JSON.stringify(json, null, 2); } catch {}
+  const ok = res.ok && json?.ok === true;
+  const detail = [json?.message, json?.error && `[${json.error}]`].filter(Boolean).join(" ");
+
+  $("result").textContent = body || "(本文なし)";
+  $("result").hidden = false;
+  $("time").textContent = `最終応答: ${new Date().toLocaleTimeString("ja-JP")}(HTTP ${res.status})`;
+  $("message").textContent = ok
+    ? `${labels[action]}のリクエストが成功しました。`
+    : res.status === 401 || res.status === 403
+      ? `認証に失敗しました。APIキーを確認してください。${detail}`
+      : `${labels[action]}に失敗しました(HTTP ${res.status})。${detail}`;
+  return ok;
+}
+
+async function run(action, data) {
+  if (action === "stop" && !confirm("サーバーを停止しますか?")) return false;
+  if ((action === "kick" || action === "ban") && !confirm(`${data.player} を${labels[action]}しますか?`)) return false;
+  buttons.forEach(b => b.disabled = true);
+  $("message").textContent = "通信中…";
+  $("result").hidden = true;
+  $("time").textContent = "";
+  try {
+    return await request(action, data);
+  } catch (e) {
+    const hint = action === "status" ? "" : " 操作が実行された可能性もあるため、状態を確認してください。";
+    $("message").textContent = (e.name === "TimeoutError"
+      ? "応答がありません(タイムアウト)。"
+      : "通信できませんでした。ネットワークか、API側のCORS設定が原因の可能性があります。") + hint;
+    return false;
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+
+["status", "start", "stop"].forEach(id => $(id).addEventListener("click", () => run(id)));
+
+for (const id of ["send", "command"]) {
+  $(id).addEventListener("submit", async e => {
+    e.preventDefault();
+    const input = e.target.elements[id === "send" ? "message" : "command"];
+    let value = input.value.trim();
+    if (id === "command") value = value.replace(/^\//, "");
+    if (value && await run(id, { [input.name]: value })) input.value = "";
+  });
+}
+
+$("player").addEventListener("submit", e => {
+  e.preventDefault();
+  const action = e.submitter?.value;
+  const player = e.target.elements.player.value.trim();
+  const reason = e.target.elements.reason.value.trim();
+  // Enterキーだけでは実行しない(ボタンを押したときのみ)
+  if (action && player) run(action, { player, ...(reason && { reason }) });
+});
+</script>
+</body>
+</html>
