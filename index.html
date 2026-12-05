@@ -37,15 +37,25 @@
   button.primary:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
   button.danger:hover:not(:disabled) { background: #f87171; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,68,68,.35); }
   button:disabled { opacity: .5; cursor: not-allowed; }
-  #state { text-align: center; padding: 18px 8px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg3); color: var(--muted); font-family: var(--font-mono); font-size: 22px; font-weight: 700; }
+  #head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  #head h2 { margin: 0; flex: 1; }
+  #state { padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-family: var(--font-mono); font-weight: 700; }
   #state::before { content: "● "; }
   #state[data-s=run] { color: var(--accent); border-color: var(--accent); }
   #state[data-s=stop] { color: var(--red); border-color: var(--red); }
   #state[data-s=busy] { color: var(--yellow); border-color: var(--yellow); }
-  #info { text-align: center; margin-bottom: 8px; font-family: var(--font-mono); color: var(--muted); }
-  #players { margin-bottom: 12px; }
+  #info { font-family: var(--font-mono); color: var(--muted); }
+  #players { margin-bottom: 10px; }
   #players meter { width: 100%; height: 12px; }
-  #message { position: sticky; bottom: 8px; margin: 0 0 8px; padding: 12px 14px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .key { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+  #log { height: 220px; overflow-y: auto; margin: 0 0 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-family: var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+  #log .error { color: var(--red); }
+  #log .ok { color: var(--accent); }
+  .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .line select { font: inherit; font-size: 16px; padding: 9px; color: var(--text); background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; }
+  .line input[type=text] { flex: 1; width: auto; min-width: 140px; margin: 0; }
+  .line button { flex: 0 0 auto; padding-inline: 20px; }
+  #message { position: sticky; top: 8px; z-index: 10; margin: 0 0 12px; padding: 8px 14px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--border); box-shadow: var(--shadow); }
   #message[data-kind=ok] { border-color: var(--accent); }
   #message[data-kind=error] { border-color: var(--red); }
   #message[data-kind=busy] { border-color: var(--yellow); }
@@ -55,29 +65,25 @@
   dialog { width: 320px; max-width: calc(100% - 32px); padding: 28px 32px; background: var(--bg2); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
   dialog::backdrop { background: rgba(0,0,0,.2); backdrop-filter: blur(1px); }
   dialog p { font-size: 16px; font-weight: 600; margin: 0 0 20px; word-break: break-all; }
-  .col { display: contents; }
   @media (min-width: 860px) {
-    body { max-width: 1040px; padding: 24px 24px 0; }
-    main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-    .col { display: block; }
-    #state { font-size: 30px; padding: 32px 8px; }
+    body { max-width: 1100px; padding: 24px 24px 0; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 12px; }
+    #console { grid-column: 1 / -1; }
+    #log { height: max(120px, calc(100vh - 680px)); }
   }
 </style>
 </head>
 <body>
 <h1>マイクラサーバー操作パネル</h1>
 
-<main>
-<div class="col">
-<section class="card">
-  <label for="key">APIキー</label>
-  <input id="key" type="password" autocomplete="off" spellcheck="false">
-  <label><input id="remember" type="checkbox"> このブラウザにキーを保存する</label>
-</section>
+<p id="message" role="status">APIキーを入力してください。</p>
 
+<main>
 <section class="card">
-  <h2>サーバー</h2>
-  <div id="state" aria-live="polite">未取得</div>
+  <div id="head">
+    <h2>サーバー</h2>
+    <div id="state" aria-live="polite">未取得</div>
+  </div>
   <div id="info"></div>
   <div id="players" hidden><span></span><meter min="0" value="0"></meter></div>
   <div class="row">
@@ -85,22 +91,12 @@
     <button id="start" class="primary">▶ 起動</button>
     <button id="stop" class="danger">■ 停止</button>
   </div>
+  <div class="key">
+    <label for="key">APIキー</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false">
+    <label><input id="remember" type="checkbox"> このブラウザにキーを保存する</label>
+  </div>
 </section>
-
-</div>
-
-<div class="col">
-<form id="send" class="card">
-  <h2>チャットに送る</h2>
-  <input type="text" name="message" aria-label="メッセージ" placeholder="こんにちは" required>
-  <div class="row"><button class="primary">送信</button></div>
-</form>
-
-<form id="command" class="card">
-  <h2>コマンド</h2>
-  <input type="text" name="command" aria-label="コマンド" placeholder="time set day" autocapitalize="off" spellcheck="false" required>
-  <div class="row"><button class="primary">実行</button></div>
-</form>
 
 <form id="player" class="card">
   <h2>キック / BAN</h2>
@@ -111,7 +107,16 @@
   <small id="bannote">BANはJava版とEndstoneのみ対応です。</small>
 </form>
 
-</div>
+<section class="card" id="console">
+  <h2>コンソール</h2>
+  <div id="log" role="log" aria-label="操作ログ"></div>
+  <form id="send" class="line">
+    <select name="mode" aria-label="送信の種類"><option value="send">チャット</option><option value="command">コマンド</option></select>
+    <input type="text" name="text" aria-label="チャットまたはコマンド" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+    <button class="primary">送信</button>
+  </form>
+  <small>先頭が / ならコマンドとして実行します。ログはこの画面での操作の記録で、サーバーのログではありません。</small>
+</section>
 </main>
 
 <details>
@@ -120,7 +125,7 @@
   <small id="time"></small>
 </details>
 
-<p id="message" role="status">APIキーを入力してください。</p>
+
 
 <dialog id="modal" aria-labelledby="modal-title">
   <form method="dialog">
@@ -149,9 +154,19 @@ $("remember").checked = !!$("key").value;
 $("key").addEventListener("input", save);
 $("remember").addEventListener("change", save);
 
+function log(text, kind = "") {
+  const line = document.createElement("div");
+  line.className = kind;
+  line.textContent = `[${new Date().toLocaleTimeString("ja-JP")}] ${text}`;
+  $("log").append(line);
+  while ($("log").children.length > 200) $("log").firstChild.remove();
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
 function say(text, kind = "") {
   $("message").textContent = text;
   $("message").dataset.kind = kind;
+  if (kind === "ok" || kind === "error") log(text, kind);
 }
 
 // 稼働中の値は未確認のため、候補を並べている。該当しない値はそのまま表示する
@@ -325,15 +340,24 @@ $("key").addEventListener("input", () => { stopPolling(); clearServer(); });
 
 ["status", "start", "stop"].forEach(id => $(id).addEventListener("click", () => run(id)));
 
-for (const id of ["send", "command"]) {
-  $(id).addEventListener("submit", async e => {
-    e.preventDefault();
-    const input = e.target.elements[id === "send" ? "message" : "command"];
-    let value = input.value.trim();
-    if (id === "command") value = value.replace(/^\//, "");
-    if (value && await run(id, { [input.name]: value })) input.value = "";
-  });
+const sendForm = $("send");
+function updatePlaceholder() {
+  sendForm.elements.text.placeholder = sendForm.elements.mode.value === "send" ? "こんにちは" : "time set day";
 }
+sendForm.elements.mode.addEventListener("change", updatePlaceholder);
+updatePlaceholder();
+
+sendForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (busy) return;
+  const input = sendForm.elements.text;
+  let value = input.value.trim();
+  const action = value.startsWith("/") ? "command" : sendForm.elements.mode.value;
+  if (action === "command") value = value.replace(/^\//, "");
+  if (!value) return;
+  log(action === "command" ? `> /${value}` : `> ${value}`);
+  if (await run(action, { [action === "command" ? "command" : "message"]: value })) input.value = "";
+});
 
 $("player").addEventListener("submit", e => {
   e.preventDefault();
