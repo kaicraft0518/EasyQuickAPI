@@ -6,65 +6,86 @@
 <meta name="referrer" content="no-referrer">
 <title>マイクラサーバー操作パネル</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px 16px; line-height: 1.6; }
-  h1 { font-size: 1.3rem; }
-  input[type=password], input[type=text] { box-sizing: border-box; width: 100%; padding: 10px; font-size: 16px; }
-  .row { display: flex; gap: 8px; margin: 16px 0; }
-  button { flex: 1; padding: 12px; font-size: 1rem; border: 0; border-radius: 8px; cursor: pointer; color: #fff; background: #555; }
-  #start { background: #2e7d32; }
-  #stop { background: #c62828; }
+  :root { color-scheme: light dark; --bg:#eef1ea; --card:#fff; --line:#0000001f; --green:#2e7d32; --red:#c62828; --gray:#546e7a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14181a; --card:#1f2527; --line:#ffffff22; } }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: CanvasText; max-width: 520px; margin: 0 auto; padding: 16px 16px 0; line-height: 1.6; }
+  h1 { font-size: 1.15rem; margin: 0 0 12px; padding: 18px 14px 12px; border-radius: 12px; color: #fff; text-shadow: 0 1px 2px #000a;
+       background: linear-gradient(#5b9c3a 0 10px, #79553a 10px); }
+  .card, details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 0 0 12px; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  input[type=password], input[type=text] { width: 100%; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; }
+  button { flex: 1; padding: 12px 4px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer; color: #fff; background: var(--gray); }
+  #start { background: var(--green); }
+  #stop, .danger { background: var(--red); }
   button:disabled { opacity: .5; cursor: wait; }
-  form { margin: 16px 0; }
-  fieldset { border: 1px solid #8886; border-radius: 8px; padding: 12px; }
-  fieldset input[type=text] { margin-bottom: 8px; }
-  fieldset .row { margin: 0; }
-  .danger { background: #c62828; }
-  #message { position: sticky; bottom: 0; background: Canvas; padding: 8px 0; border-top: 1px solid #8886; }
-  pre { padding: 12px; border: 1px solid #8886; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+  #state { text-align: center; padding: 16px 8px; margin-bottom: 8px; border-radius: 10px; color: #fff; background: var(--gray); font-size: 1.6rem; font-weight: 700; }
+  #state[data-s=run] { background: var(--green); }
+  #state[data-s=stop] { background: var(--red); }
+  #state[data-s=busy] { background: #b26a00; }
+  #info { text-align: center; margin-bottom: 8px; }
+  #players { margin-bottom: 12px; }
+  #players meter { width: 100%; height: 14px; }
+  #message { position: sticky; bottom: 0; margin: 0 0 8px; padding: 10px 14px; border-radius: 10px; background: var(--card); border: 2px solid var(--line); }
+  #message[data-kind=ok] { border-color: var(--green); }
+  #message[data-kind=ok]::before { content: "✅ "; }
+  #message[data-kind=error] { border-color: var(--red); }
+  #message[data-kind=error]::before { content: "⚠️ "; }
+  #message[data-kind=busy]::before { content: "⏳ "; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 8px 0 0; }
   small { opacity: .7; }
 </style>
 </head>
 <body>
-<h1>マイクラサーバー操作パネル</h1>
+<h1>⛏️ マイクラサーバー操作パネル</h1>
 
-<label for="key">APIキー</label>
-<input id="key" type="password" autocomplete="off" spellcheck="false">
-<label><input id="remember" type="checkbox"> このブラウザにキーを保存する</label>
+<section class="card">
+  <label for="key">🔑 APIキー</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false">
+  <label><input id="remember" type="checkbox"> このブラウザにキーを保存する</label>
+</section>
 
-<div class="row">
-  <button id="status">状態を取得</button>
-  <button id="start">起動</button>
-  <button id="stop">停止</button>
-</div>
+<section class="card">
+  <h2>🖥️ サーバー</h2>
+  <div id="state" aria-live="polite">❔ 未取得</div>
+  <div id="info"></div>
+  <div id="players" hidden><span></span><meter min="0" value="0"></meter></div>
+  <div class="row">
+    <button id="status">🔄 状態</button>
+    <button id="start">▶ 起動</button>
+    <button id="stop">■ 停止</button>
+  </div>
+</section>
 
-<form id="send">
-  <fieldset><legend>チャットに送る</legend>
-    <input type="text" name="message" aria-label="メッセージ" placeholder="こんにちは" required>
-    <div class="row"><button>送信</button></div>
-  </fieldset>
+<form id="send" class="card">
+  <h2>💬 チャットに送る</h2>
+  <input type="text" name="message" aria-label="メッセージ" placeholder="こんにちは" required>
+  <div class="row"><button>送信</button></div>
 </form>
 
-<form id="command">
-  <fieldset><legend>コマンド</legend>
-    <input type="text" name="command" aria-label="コマンド" placeholder="time set day" autocapitalize="off" spellcheck="false" required>
-    <div class="row"><button>実行</button></div>
-  </fieldset>
+<form id="command" class="card">
+  <h2>⌨️ コマンド</h2>
+  <input type="text" name="command" aria-label="コマンド" placeholder="time set day" autocapitalize="off" spellcheck="false" required>
+  <div class="row"><button>実行</button></div>
 </form>
 
-<form id="player">
-  <fieldset><legend>キック / BAN</legend>
-    <input type="text" name="player" aria-label="プレイヤー名" placeholder="プレイヤー名(例: Steve)" autocapitalize="off" spellcheck="false" required>
-    <input type="text" name="reason" aria-label="理由" placeholder="理由(例: 荒らし)">
-    <button hidden></button>
-    <div class="row"><button value="kick">キック</button><button value="ban" class="danger">BAN</button></div>
-    <small>BANはJava版とEndstoneのみ対応です。</small>
-  </fieldset>
+<form id="player" class="card">
+  <h2>👤 キック / BAN</h2>
+  <input type="text" name="player" aria-label="プレイヤー名" placeholder="プレイヤー名(例: Steve)" autocapitalize="off" spellcheck="false" required>
+  <input type="text" name="reason" aria-label="理由" placeholder="理由(例: 荒らし)">
+  <button hidden></button>
+  <div class="row"><button value="kick">キック</button><button value="ban" class="danger">BAN</button></div>
+  <small id="bannote">BANはJava版とEndstoneのみ対応です。</small>
 </form>
+
+<details>
+  <summary>応答の詳細</summary>
+  <pre id="result">まだ応答はありません。</pre>
+  <small id="time"></small>
+</details>
 
 <p id="message" role="status">APIキーを入力してください。</p>
-<pre id="result" hidden></pre>
-<small id="time"></small>
 
 <script>
 const BASE = "https://eq.easycore.jp/api/v1";
@@ -86,11 +107,66 @@ $("remember").checked = !!$("key").value;
 $("key").addEventListener("input", save);
 $("remember").addEventListener("change", save);
 
-async function request(action, data) {
-  const key = $("key").value.trim();
-  if (!key) { $("message").textContent = "APIキーを入力してください。"; return false; }
-  if (!/^[\x21-\x7e]+$/.test(key)) { $("message").textContent = "APIキーに使えない文字(全角や空白)が含まれています。"; return false; }
+function say(text, kind = "") {
+  $("message").textContent = text;
+  $("message").dataset.kind = kind;
+}
 
+// 稼働中の値は未確認のため、候補を並べている。該当しない値はそのまま表示する
+const RUNNING = ["running", "online", "start", "started"];
+const VIEWS = { stop: ["stop", "🔴 停止中"], stopped: ["stop", "🔴 停止中"], starting: ["busy", "🟡 起動中…"], stopping: ["busy", "🟡 停止処理中…"] };
+let busy = false, cooldownUntil = 0, noBan = false, pollTimer, generation = 0;
+
+function showState(state) {
+  const [kind, text] = VIEWS[state] ?? (RUNNING.includes(state) ? ["run", "🟢 稼働中"] : ["", state ? `❔ ${state}` : "❔ 未取得"]);
+  $("state").textContent = text;
+  $("state").dataset.s = kind;
+}
+
+function showServer(server) {
+  showState(server.state);
+  $("info").textContent = [server.name, server.platform, server.app, server.version].filter(Boolean).join(" ・ ");
+  const players = server.players;
+  $("players").hidden = !players;
+  if (players) {
+    $("players").querySelector("span").textContent = `👥 接続人数 ${players.online} / ${players.max}`;
+    $("players").querySelector("meter").max = players.max;
+    $("players").querySelector("meter").value = players.online;
+  }
+  noBan = server.platform === "bedrock";
+  $("bannote").textContent = noBan ? "統合版(BDS)はBANできません。キックと許可リストを使ってください。" : "BANはJava版とEndstoneのみ対応です。";
+  updateButtons();
+}
+
+function clearServer() {
+  showState();
+  $("info").textContent = "";
+  $("players").hidden = true;
+  noBan = false;
+  $("bannote").textContent = "BANはJava版とEndstoneのみ対応です。";
+  updateButtons();
+}
+
+// 通信中・起動停止の待ち時間・BAN非対応に応じてボタンを無効化する
+function updateButtons() {
+  const wait = Math.ceil((cooldownUntil - Date.now()) / 1000);
+  buttons.forEach(b => b.disabled = busy || (wait > 0 && (b.id === "start" || b.id === "stop")) || (noBan && b.value === "ban"));
+  $("start").textContent = wait > 0 ? `▶ 起動 (${wait})` : "▶ 起動";
+  $("stop").textContent = wait > 0 ? `■ 停止 (${wait})` : "■ 停止";
+}
+
+let cooldownTimer;
+function startCooldown() {
+  cooldownUntil = Date.now() + 30000;
+  clearInterval(cooldownTimer);
+  cooldownTimer = setInterval(() => {
+    updateButtons();
+    if (Date.now() >= cooldownUntil) clearInterval(cooldownTimer);
+  }, 1000);
+}
+
+async function call(action, data) {
+  const key = $("key").value.trim();
   const res = await fetch(`${BASE}/${action}`, {
     method: action === "status" ? "GET" : "POST",
     headers: { Authorization: `Bearer ${key}`, ...(data && { "Content-Type": "application/json" }) },
@@ -101,39 +177,100 @@ async function request(action, data) {
   const text = await res.text();
   let body = text, json;
   try { json = JSON.parse(text); body = JSON.stringify(json, null, 2); } catch {}
-  const ok = res.ok && json?.ok === true;
-  const detail = [json?.message, json?.error && `[${json.error}]`].filter(Boolean).join(" ");
+  return { res, json, body, ok: res.ok && json?.ok === true };
+}
 
+function showRaw({ res, body }) {
   $("result").textContent = body || "(本文なし)";
-  $("result").hidden = false;
   $("time").textContent = `最終応答: ${new Date().toLocaleTimeString("ja-JP")}(HTTP ${res.status})`;
-  $("message").textContent = ok
-    ? `${labels[action]}のリクエストが成功しました。`
+}
+
+// 起動・停止の後、完了するまで5秒ごとに状態を確認する(最長3分)
+function poll(target, gen, left = 36) {
+  pollTimer = setTimeout(async () => {
+    let r;
+    try { r = await call("status"); } catch {}
+    if (gen !== generation) return;
+    const state = r?.ok ? r.json.server?.state : undefined;
+    if (state) {
+      showRaw(r);
+      showServer(r.json.server);
+      const stopped = state === "stop" || state === "stopped";
+      const done = target === "starting" ? !stopped && state !== "starting" && state !== "stopping" : stopped;
+      if (done) return say(target === "starting" ? "起動が完了しました。" : "停止が完了しました。", "ok");
+      showState(target);
+    }
+    if (left > 1) poll(target, gen, left - 1);
+    else {
+      if (state) showState(state); else clearServer();
+      say("完了を確認できませんでした。「状態」を押して確認してください。", "error");
+    }
+  }, 5000);
+}
+
+function stopPolling() {
+  clearTimeout(pollTimer);
+  generation++;
+}
+
+async function request(action, data) {
+  const key = $("key").value.trim();
+  if (!key) { say("APIキーを入力してください。", "error"); return false; }
+  if (!/^[\x21-\x7e]+$/.test(key)) { say("APIキーに使えない文字(全角や空白)が含まれています。", "error"); return false; }
+
+  const r = await call(action, data);
+  const { res, json, ok } = r;
+  showRaw(r);
+
+  if (action === "status") {
+    if (ok && json.server) {
+      showServer(json.server);
+      // 起動・停止の途中なら、完了まで追いかける
+      if (json.server.state === "starting" || json.server.state === "stopping") poll(json.server.state, generation);
+    } else clearServer();
+  }
+  const power = action === "start" || action === "stop";
+  if (power && (ok || json?.error === "cooldown")) startCooldown();
+  if (power && ok && json.state) {
+    showState(json.state);
+    poll(action === "start" ? "starting" : "stopping", generation);
+  }
+
+  const detail = [json?.message, json?.detail, json?.error && `[${json.error}]`].filter(Boolean).join(" ");
+  say(ok
+    ? power ? `${labels[action]}を受け付けました。` : `${labels[action]}に成功しました。`
     : res.status === 401 || res.status === 403
       ? `認証に失敗しました。APIキーを確認してください。${detail}`
-      : `${labels[action]}に失敗しました(HTTP ${res.status})。${detail}`;
+      : `${labels[action]}に失敗しました。${detail || `(HTTP ${res.status})`}`, ok ? "ok" : "error");
   return ok;
 }
 
 async function run(action, data) {
   if (action === "stop" && !confirm("サーバーを停止しますか?")) return false;
   if ((action === "kick" || action === "ban") && !confirm(`${data.player} を${labels[action]}しますか?`)) return false;
-  buttons.forEach(b => b.disabled = true);
-  $("message").textContent = "通信中…";
-  $("result").hidden = true;
-  $("time").textContent = "";
+  // 起動・停止・状態取得では、進行中の自動確認を打ち切る
+  if (["status", "start", "stop"].includes(action)) stopPolling();
+  const gen = generation;
+  busy = true;
+  updateButtons();
+  say("通信中…", "busy");
   try {
     return await request(action, data);
   } catch (e) {
+    if (["status", "start", "stop"].includes(action) && gen === generation) clearServer();
     const hint = action === "status" ? "" : " 操作が実行された可能性もあるため、状態を確認してください。";
-    $("message").textContent = (e.name === "TimeoutError"
+    say((e.name === "TimeoutError"
       ? "応答がありません(タイムアウト)。"
-      : "通信できませんでした。ネットワークか、API側のCORS設定が原因の可能性があります。") + hint;
+      : "通信できませんでした。ネットワークか、API側のCORS設定が原因の可能性があります。") + hint, "error");
     return false;
   } finally {
-    buttons.forEach(b => b.disabled = false);
+    busy = false;
+    updateButtons();
   }
 }
+
+// キーを変えたら、前のキーで取得した表示は消す
+$("key").addEventListener("input", () => { stopPolling(); clearServer(); });
 
 ["status", "start", "stop"].forEach(id => $(id).addEventListener("click", () => run(id)));
 
@@ -155,6 +292,8 @@ $("player").addEventListener("submit", e => {
   // Enterキーだけでは実行しない(ボタンを押したときのみ)
   if (action && player) run(action, { player, ...(reason && { reason }) });
 });
+
+if ($("key").value) run("status");
 </script>
 </body>
 </html>
